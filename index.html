@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NavixUSDT — Admin Panel</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Supabase JS Client -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        :root {
+            --bg-dark: #0b0f19;
+            --card-dark: #131b2e;
+            --border-dark: #23304c;
+            --accent: #00d084;
+            --accent-blue: #3b82f6;
+            --text-muted: #94a3b8;
+        }
+        body {
+            background-color: var(--bg-dark);
+            color: #f1f5f9;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            padding-bottom: 40px;
+        }
+        .card-dark {
+            background-color: var(--card-dark);
+            border: 1px solid var(--border-dark);
+            border-radius: 14px;
+        }
+        .stat-label { font-size: 0.78rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; }
+        .stat-value { font-size: 1.5rem; font-weight: 700; }
+        .deposit-card {
+            background-color: var(--card-dark);
+            border: 1px solid var(--border-dark);
+            border-radius: 12px;
+            padding: 14px;
+            margin-bottom: 12px;
+        }
+        .badge-pending { background-color: rgba(245, 158, 11, 0.18); color: #fbbf24; border: 1px solid #f59e0b; }
+        .badge-approved { background-color: rgba(0, 208, 132, 0.18); color: #00d084; border: 1px solid #00d084; }
+        .badge-rejected { background-color: rgba(239, 68, 68, 0.18); color: #f87171; border: 1px solid #ef4444; }
+        .form-control-dark, .form-select-dark {
+            background-color: #0f172a;
+            border: 1px solid var(--border-dark);
+            color: #f1f5f9;
+        }
+        .form-control-dark:focus, .form-select-dark:focus {
+            background-color: #0f172a;
+            color: #fff;
+            border-color: var(--accent-blue);
+            box-shadow: none;
+        }
+        #loginOverlay {
+            position: fixed;
+            inset: 0;
+            background: var(--bg-dark);
+            z-index: 9999;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        .tx-code {
+            background: #0f172a;
+            padding: 3px 7px;
+            border-radius: 6px;
+            font-size: 0.78rem;
+            color: #38bdf8;
+            word-break: break-all;
+        }
+    </style>
+</head>
+<body>
+
+<!-- Admin PIN Lock Screen -->
+<div id="loginOverlay">
+    <div class="card-dark p-4 w-100" style="max-width: 360px;">
+        <div class="text-center mb-3">
+            <i class="fas fa-shield-alt fa-2x mb-2" style="color: var(--accent);"></i>
+            <h4 class="mb-0 fw-bold">Navix<span style="color: var(--accent);">USDT</span></h4>
+            <small class="text-muted">Admin Control Panel</small>
+        </div>
+        <div class="mb-3">
+            <input type="password" id="pinInput" inputmode="numeric" class="form-control form-control-dark form-control-lg text-center" placeholder="Enter Admin PIN" onkeypress="if(event.key==='Enter') checkPin()">
+        </div>
+        <button class="btn w-100 fw-bold" style="background: var(--accent); color: #052e16;" onclick="checkPin()">Unlock Panel</button>
+        <div id="pinError" class="text-danger text-center small mt-2"></div>
+    </div>
+</div>
+
+<!-- Top Navbar -->
+<nav class="navbar border-bottom px-3 py-2 mb-3" style="background-color: #0f172a; border-color: var(--border-dark) !important;">
+    <div class="container-fluid px-0 d-flex justify-content-between align-items-center">
+        <div class="d-flex align-items-center gap-2">
+            <span class="fw-bold fs-5">Navix<span style="color: var(--accent);">USDT</span></span>
+            <span id="connBadge" class="badge bg-warning text-dark" style="font-size: 0.7rem;">Local Mode</span>
+        </div>
+        <div class="d-flex gap-2">
+            <button class="btn btn-sm btn-outline-info" onclick="loadDeposits()"><i class="fas fa-sync-alt"></i></button>
+            <button class="btn btn-sm btn-outline-danger" onclick="logout()"><i class="fas fa-lock"></i></button>
+        </div>
+    </div>
+</nav>
+
+<div class="container" style="max-width: 900px;">
+
+    <!-- Stats Row -->
+    <div class="row g-2 mb-3">
+        <div class="col-4">
+            <div class="card-dark p-3 text-center">
+                <div class="stat-label">Pending</div>
+                <div class="stat-value text-warning" id="statPending">0</div>
+            </div>
+        </div>
+        <div class="col-4">
+            <div class="card-dark p-3 text-center">
+                <div class="stat-label">Approved</div>
+                <div class="stat-value" style="color: var(--accent);" id="statApprovedAmt">0 USDT</div>
+            </div>
+        </div>
+        <div class="col-4">
+            <div class="card-dark p-3 text-center">
+                <div class="stat-label">Rejected</div>
+                <div class="stat-value text-danger" id="statRejected">0</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Search & Filter -->
+    <div class="card-dark p-3 mb-3">
+        <div class="row g-2">
+            <div class="col-12 col-sm-7">
+                <input type="text" id="searchInput" class="form-control form-control-dark" placeholder="Search Device ID, User, TxHash..." oninput="renderDeposits()">
+            </div>
+            <div class="col-8 col-sm-3">
+                <select id="statusFilter" class="form-select form-select-dark" onchange="renderDeposits()">
+                    <option value="all">All Status</option>
+                    <option value="pending" selected>Pending Only</option>
+                    <option value="approved">Approved</option>
+                    <option value="rejected">Rejected</option>
+                </select>
+            </div>
+            <div class="col-4 col-sm-2">
+                <button class="btn btn-primary w-100" onclick="openAddModal()"><i class="fas fa-plus"></i> New</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Deposits List (Mobile Cards) -->
+    <div id="depositsList"></div>
+
+</div>
+
+<!-- Balance / Plan Adjust Modal -->
+<div class="modal fade" id="adjustModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content card-dark text-white">
+            <div class="modal-header border-secondary">
+                <h5 class="modal-title">Adjust User Balance & Plan</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="adjId">
+                <div class="mb-2">
+                    <label class="form-label small text-muted">Customer / Device ID</label>
+                    <input type="text" id="adjUser" class="form-control form-control-dark" readonly>
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small text-muted">Current Credited Balance (USDT)</label>
+                    <input type="number" id="adjBalance" step="0.01" class="form-control form-control-dark">
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small text-muted">Package Tier (USDT — 1% Daily)</label>
+                    <select id="adjPlan" class="form-select form-select-dark">
+                        <option value="None">None / Standard</option>
+                        <option value="99 USDT">99 USDT Tier</option>
+                        <option value="199 USDT">199 USDT Tier</option>
+                        <option value="299 USDT">299 USDT Tier</option>
+                        <option value="499 USDT">499 USDT Tier</option>
+                        <option value="999 USDT">999 USDT Tier</option>
+                    </select>
+                </div>
+            </div>
+            <div class="modal-footer border-secondary">
+                <button class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                <button class="btn btn-sm fw-bold" style="background: var(--accent); color: #052e16;" onclick="saveAdjustment()">Save Changes</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Add Deposit Modal -->
+<div class="modal fade" id="addModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content card-dark text-white">
+            <div class="modal-header border-secondary">
+                <h5 class="modal-title">Add Manual / Test Deposit</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-2">
+                    <label class="form-label small text-muted">Device ID / User</label>
+                    <input type="text" id="newUser" class="form-control form-control-dark" value="DEV-NAVIX-01">
+                </div>
+                <div class="row g-2 mb-2">
+                    <div class="col-6">
+                        <label class="form-label small text-muted">Amount (USDT)</label>
+                        <input type="number" id="newAmount" class="form-control form-control-dark" value="99">
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small text-muted">Network</label>
+                        <select id="newNetwork" class="form-select form-select-dark">
+                            <option value="TRC20">TRC20</option>
+                            <option value="BEP20">BEP20</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small text-muted">TxHash / Order ID</label>
+                    <input type="text" id="newTxHash" class="form-control form-control-dark" placeholder="Paste transaction hash">
+                </div>
+            </div>
+            <div class="modal-footer border-secondary">
+                <button class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                <button class="btn btn-primary btn-sm" onclick="addDeposit()">Add Deposit</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    // =========================================================================
+    // 1. CONFIGURATION (Paste your Supabase keys from project: navix-exchange)
+    // =========================================================================
+    const ADMIN_PIN = "9799";
+    const SUPABASE_URL = "YOUR_SUPABASE_URL";       // e.g. https://xxxx.supabase.co
+    const SUPABASE_ANON_KEY = "YOUR_SUPABASE_ANON_KEY";
+    const TABLE_NAME = "navix_deposits";
+
+    const useSupabase = SUPABASE_URL !== "YOUR_SUPABASE_URL" && SUPABASE_ANON_KEY !== "YOUR_SUPABASE_ANON_KEY";
+    let sb = null;
+
+    if (useSupabase) {
+        sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+        const badge = document.getElementById('connBadge');
+        badge.innerText = "Supabase Live";
+        badge.className = "badge bg-success";
+    }
+
+    let deposits = JSON.parse(localStorage.getItem('navix_admin_deposits')) || [
+        { id: "1", user_id: "DEV-8841-TRC", amount: 99, network: "TRC20", tx_hash: "T9xK...8f2A", status: "pending", balance: 0, plan: "99 USDT", created_at: "2026-12-22 18:10" },
+        { id: "2", user_id: "DEV-3329-BEP", amount: 199, network: "BEP20", tx_hash: "0x7b...4c91", status: "pending", balance: 0, plan: "199 USDT", created_at: "2026-12-22 19:25" }
+    ];
+
+    // =========================================================================
+    // 2. PIN LOGIN
+    // =========================================================================
+    function checkPin() {
+        const val = document.getElementById('pinInput').value.trim();
+        if (val === ADMIN_PIN) {
+            document.getElementById('loginOverlay').style.display = 'none';
+            loadDeposits();
+        } else {
+            document.getElementById('pinError').innerText = "Invalid PIN!";
+        }
+    }
+
+    function logout() {
+        document.getElementById('pinInput').value = '';
+        document.getElementById('loginOverlay').style.display = 'flex';
+    }
+
+    // =========================================================================
+    // 3. DATA OPERATIONS (Supabase + Local Fallback)
+    // =========================================================================
+    async function loadDeposits() {
+        if (useSupabase && sb) {
+            const { data, error } = await sb
+                .from(TABLE_NAME)
+                .select('*')
+                .order('created_at', { ascending: false });
+
+            if (error) {
+                alert("Supabase error: " + error.message);
+                return;
+            }
+            deposits = data || [];
+        }
+        renderDeposits();
+    }
+
+    async function updateStatus(id, newStatus) {
+        const item = deposits.find(d => String(d.id) === String(id));
+        if (!item) return;
+
+        const msg = newStatus === 'approved'
+            ? `APPROVE ${item.amount} USDT (${item.network}) and auto-credit balance?`
+            : `REJECT deposit for ${item.user_id}?`;
+        if (!confirm(msg)) return;
+
+        const newBalance = newStatus === 'approved'
+            ? Number(item.balance || 0) + Number(item.amount || 0)
+            : Number(item.balance || 0);
+
+        if (useSupabase && sb) {
+            const { error } = await sb
+                .from(TABLE_NAME)
+                .update({ status: newStatus, balance: newBalance })
+                .eq('id', id);
+            if (error) return alert("Update failed: " + error.message);
+        } else {
+            localStorage.setItem('navix_admin_deposits', JSON.stringify(
+                deposits.map(d => String(d.id) === String(id) ? { ...d, status: newStatus, balance: newBalance } : d)
+            ));
+        }
+
+        item.status = newStatus;
+        item.balance = newBalance;
+        renderDeposits();
+    }
+
+    async function addDeposit() {
+        const newEntry = {
+            user_id: document.getElementById('newUser').value.trim() || "USER",
+            amount: parseFloat(document.getElementById('newAmount').value) || 50,
+            network: document.getElementById('newNetwork').value,
+            tx_hash: document.getElementById('newTxHash').value.trim() || "MANUAL-" + Date.now().toString().slice(-6),
+            status: "pending",
+            balance: 0,
+            plan: "None",
+            created_at: new Date().toISOString().slice(0, 16).replace('T', ' ')
+        };
+
+        if (useSupabase && sb) {
+            const { data, error } = await sb.from(TABLE_NAME).insert([newEntry]).select();
+            if (error) return alert("Insert failed: " + error.message);
+            if (data && data[0]) deposits.unshift(data[0]);
+        } else {
+            newEntry.id = String(Date.now());
+            deposits.unshift(newEntry);
+            localStorage.setItem('navix_admin_deposits', JSON.stringify(deposits));
+        }
+
+        bootstrap.Modal.getInstance(document.getElementById('addModal')).hide();
+        renderDeposits();
+    }
+
+    function openAdjustModal(id) {
+        const d = deposits.find(item => String(item.id) === String(id));
+        if (!d) return;
+        document.getElementById('adjId').value = d.id;
+        document.getElementById('adjUser').value = d.user_id || d.device_id || '-';
+        document.getElementById('adjBalance').value = Number(d.balance || 0);
+        document.getElementById('adjPlan').value = d.plan || "None";
+        new bootstrap.Modal(document.getElementById('adjustModal')).show();
+    }
+
+    async function saveAdjustment() {
+        const id = document.getElementById('adjId').value;
+        const balance = parseFloat(document.getElementById('adjBalance').value) || 0;
+        const plan = document.getElementById('adjPlan').value;
+
+        const item = deposits.find(d => String(d.id) === String(id));
+        if (!item) return;
+
+        if (useSupabase && sb) {
+            const { error } = await sb
+                .from(TABLE_NAME)
+                .update({ balance: balance, plan: plan })
+                .eq('id', id);
+            if (error) return alert("Save failed: " + error.message);
+        }
+
+        item.balance = balance;
+        item.plan = plan;
+        if (!useSupabase) localStorage.setItem('navix_admin_deposits', JSON.stringify(deposits));
+
+        bootstrap.Modal.getInstance(document.getElementById('adjustModal')).hide();
+        renderDeposits();
+    }
+
+    function openAddModal() {
+        new bootstrap.Modal(document.getElementById('addModal')).show();
+    }
+
+    // =========================================================================
+    // 4. RENDER UI
+    // =========================================================================
+    function renderDeposits() {
+        const list = document.getElementById('depositsList');
+        const search = document.getElementById('searchInput').value.toLowerCase();
+        const filter = document.getElementById('statusFilter').value;
+
+        const filtered = deposits.filter(d => {
+            const statusOk = (filter === 'all' || (d.status || 'pending') === filter);
+            const txt = `${d.user_id || ''} ${d.device_id || ''} ${d.tx_hash || ''} ${d.network || ''}`.toLowerCase();
+            return statusOk && txt.includes(search);
+        });
+
+        // Update stats
+        document.getElementById('statPending').innerText = deposits.filter(d => d.status === 'pending').length;
+        document.getElementById('statRejected').innerText = deposits.filter(d => d.status === 'rejected').length;
+        const approvedSum = deposits
+            .filter(d => d.status === 'approved')
+            .reduce((s, d) => s + Number(d.amount || 0), 0);
+        document.getElementById('statApprovedAmt').innerText = `${approvedSum} USDT`;
+
+        if (filtered.length === 0) {
+            list.innerHTML = `<div class="card-dark p-4 text-center text-muted">No deposits found.</div>`;
+            return;
+        }
+
+        list.innerHTML = filtered.map(d => {
+            const st = d.status || 'pending';
+            const badge = st === 'pending' ? 'badge-pending' : (st === 'approved' ? 'badge-approved' : 'badge-rejected');
+            const minWarn = Number(d.amount) < 50 ? `<span class="badge bg-danger ms-1">&lt; 50 min</span>` : '';
+
+            return `
+            <div class="deposit-card">
+                <div class="d-flex justify-content-between align-items-start mb-2">
+                    <div>
+                        <div class="fw-bold">${d.user_id || d.device_id || 'Unknown Device'}</div>
+                        <small class="text-muted">${d.created_at || ''}</small>
+                    </div>
+                    <span class="badge ${badge} text-uppercase">${st}</span>
+                </div>
+
+                <div class="d-flex flex-wrap justify-content-between align-items-center mb-2 gap-2">
+                    <div>
+                        <span class="fs-5 fw-bold" style="color: var(--accent);">${d.amount} USDT</span>
+                        <span class="badge bg-secondary ms-1">${d.network || 'TRC20'}</span>
+                        ${minWarn}
+                    </div>
+                    <div class="small text-muted">
+                        Bal: <strong class="text-white">${Number(d.balance || 0)} USDT</strong> · Plan: <strong class="text-info">${d.plan || 'None'}</strong>
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <span class="tx-code">${d.tx_hash || 'No TxHash'}</span>
+                </div>
+
+                <div class="d-flex gap-2">
+                    ${st === 'pending' ? `
+                        <button class="btn btn-sm flex-fill fw-bold" style="background: var(--accent); color: #052e16;" onclick="updateStatus('${d.id}', 'approved')">
+                            <i class="fas fa-check me-1"></i> Approve
+                        </button>
+                        <button class="btn btn-sm btn-outline-danger" onclick="updateStatus('${d.id}', 'rejected')">
+                            <i class="fas fa-times"></i>
+                        </button>
+                    ` : ''}
+                    <button class="btn btn-sm btn-outline-light" onclick="openAdjustModal('${d.id}')">
+                        <i class="fas fa-sliders-h me-1"></i> Adjust Bal / Plan
+                    </button>
+                </div>
+            </div>
+            `;
+        }).join('');
+    }
+</script>
+</body>
+</html>
