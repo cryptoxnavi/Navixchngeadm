@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Navix USDT Exchange — Admin Panel</title>
+  <meta name="theme-color" content="#4c1d95" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #f5f6fb;
+      --card: #ffffff;
+      --text: #111827;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --primary: #6d28d9;
+      --primary-dark: #4c1d95;
+      --primary-soft: #ede9fe;
+      --success: #059669;
+      --success-soft: #d1fae5;
+      --warning: #d97706;
+      --warning-soft: #fef3c7;
+      --danger: #dc2626;
+      --danger-soft: #fee2e2;
+      --radius: 16px;
+      --shadow: 0 8px 24px rgba(17, 24, 39, 0.06);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    .shell {
+      max-width: 680px;
+      margin: 0 auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .topbar {
+      background: linear-gradient(135deg, #3b0764, #6d28d9);
+      color: #fff;
+      border-radius: var(--radius);
+      padding: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .title { font-size: 18px; font-weight: 800; margin: 0; }
+    .sub { font-size: 12px; opacity: 0.88; margin-top: 2px; }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: var(--shadow);
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 10px;
+    }
+
+    .stat {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+    }
+
+    .stat-num { font-size: 18px; font-weight: 800; color: var(--primary-dark); }
+    .stat-lbl { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .field-label { display: block; font-size: 12px; font-weight: 700; margin-bottom: 6px; }
+
+    .input, select {
+      width: 100%;
+      padding: 11px 13px;
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      font-size: 14px;
+      font-family: inherit;
+      background: #fff;
+      outline: none;
+    }
+
+    .input:focus, select:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(109, 40, 217, 0.12);
+    }
+
+    .btn {
+      border: none;
+      border-radius: 11px;
+      padding: 9px 13px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      text-decoration: none;
+    }
+
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-soft { background: var(--primary-soft); color: var(--primary-dark); }
+    .btn-outline { background: #fff; color: var(--text); border: 1px solid var(--border); }
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-sm { padding: 7px 10px; font-size: 12px; border-radius: 9px; }
+
+    .tabs {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+
+    .tab.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    .list { display: flex; flex-direction: column; gap: 10px; }
+
+    .item {
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 12px;
+      background: #fff;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .item-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 13.5px;
+      font-weight: 800;
+    }
+
+    .muted { font-size: 12px; color: var(--muted); }
+    .pill { font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px; }
+    .pill-pending { background: var(--warning-soft); color: #92400e; }
+    .pill-approved { background: var(--success-soft); color: #065f46; }
+    .pill-rejected { background: var(--danger-soft); color: #991b1b; }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 20px;
+      transform: translateX(-50%) translateY(16px);
+      background: #111827;
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 700;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.2s ease;
+      z-index: 80;
+    }
+
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div>
+        <h1 class="title">Navix USDT — Admin Panel</h1>
+        <div class="sub">Shared Local Storage • PIN 9799</div>
+      </div>
+      <div class="row">
+        <a class="btn btn-outline btn-sm" href="./index.html">Customer Panel</a>
+        <button class="btn btn-soft btn-sm" id="lockBtn" style="display:none;" type="button" onclick="lockAdmin()">Lock</button>
+      </div>
+    </header>
+
+    <!-- PIN Gate -->
+    <section class="card" id="pinCard">
+      <h2 class="title" style="font-size:15px; margin-bottom:8px;">Admin Unlock</h2>
+      <label class="field-label" for="pinInput">Enter Admin PIN</label>
+      <div class="row">
+        <input class="input" id="pinInput" type="password" inputmode="numeric" placeholder="9799" style="flex:1;" />
+        <button class="btn btn-primary" type="button" onclick="unlockAdmin()">Unlock</button>
+      </div>
+    </section>
+
+    <!-- Admin Workspace -->
+    <section id="adminWorkspace" style="display:none; flex-direction:column; gap:14px;">
+      <div class="stats">
+        <div class="stat">
+          <div class="stat-num" id="statBalance">0.00 USDT</div>
+          <div class="stat-lbl">Customer Approved Balance</div>
+        </div>
+        <div class="stat">
+          <div class="stat-num" id="statPending">0</div>
+          <div class="stat-lbl">Pending Approvals</div>
+        </div>
+        <div class="stat">
+          <div class="stat-num" id="statSell">0</div>
+          <div class="stat-lbl">Sell Payouts</div>
+        </div>
+        <div class="stat">
+          <div class="stat-num" id="statUsers">0</div>
+          <div class="stat-lbl">Registered Accounts</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <label class="field-label" for="adjustInput">Manual Balance Adjustment (+/- USDT)</label>
+        <div class="row">
+          <input class="input" id="adjustInput" type="number" step="0.01" placeholder="e.g. 50 or -25" style="flex:1;" />
+          <button class="btn btn-primary" type="button" onclick="applyAdjustment()">Apply Balance</button>
+          <button class="btn btn-outline" type="button" onclick="refreshAll()">Sync</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="tabs">
+          <button class="btn btn-outline btn-sm tab active" data-panel="queue" onclick="switchPanel('queue')">Deposit & Buy Queue</button>
+          <button class="btn btn-outline btn-sm tab" data-panel="sell" onclick="switchPanel('sell')">Sell Payouts</button>
+          <button class="btn btn-outline btn-sm tab" data-panel="users" onclick="switchPanel('users')">Customer Accounts</button>
+        </div>
+
+        <div id="panel-queue" class="list"></div>
+        <div id="panel-sell" class="list" style="display:none;"></div>
+        <div id="panel-users" class="list" style="display:none;"></div>
+      </div>
+    </section>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const STATE_KEY = "navix_usdt_exchange_v2";
+    const ACCOUNTS_KEY = "navix_usdt_accounts_v1";
+    const ADMIN_PIN = "9799";
+
+    let unlocked = false;
+    let activePanel = "queue";
+
+    function toast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(window.__t);
+      window.__t = setTimeout(() => el.classList.remove("show"), 2200);
+    }
+
+    function readState() {
+      try {
+        const raw = localStorage.getItem(STATE_KEY);
+        const parsed = raw ? JSON.parse(raw) : {};
+        return {
+          user: parsed.user || null,
+          balanceUsdt: Number(parsed.balanceUsdt || 0),
+          orders: Array.isArray(parsed.orders) ? parsed.orders : [],
+          raw: parsed
+        };
+      } catch {
+        return { user: null, balanceUsdt: 0, orders: [], raw: {} };
+      }
+    }
+
+    function writeState(next) {
+      const current = readState().raw;
+      localStorage.setItem(STATE_KEY, JSON.stringify({ ...current, ...next }));
+    }
+
+    function readAccounts() {
+      try {
+        const raw = localStorage.getItem(ACCOUNTS_KEY);
+        return raw ? JSON.parse(raw) : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function unlockAdmin() {
+      const pin = document.getElementById("pinInput").value.trim();
+      if (pin !== ADMIN_PIN) return toast("Invalid PIN");
+      unlocked = true;
+      document.getElementById("pinCard").style.display = "none";
+      document.getElementById("adminWorkspace").style.display = "flex";
+      document.getElementById("lockBtn").style.display = "inline-flex";
+      refreshAll();
+      toast("Admin Panel unlocked");
+    }
+
+    function lockAdmin() {
+      unlocked = false;
+      document.getElementById("pinInput").value = "";
+      document.getElementById("pinCard").style.display = "block";
+      document.getElementById("adminWorkspace").style.display = "none";
+      document.getElementById("lockBtn").style.display = "none";
+    }
+
+    function switchPanel(panel) {
+      activePanel = panel;
+      document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("active", b.dataset.panel === panel));
+      ["queue", "sell", "users"].forEach((id) => {
+        document.getElementById("panel-" + id).style.display = id === panel ? "flex" : "none";
+      });
+      refreshAll();
+    }
+
+    function approveOrder(id) {
+      const s = readState();
+      const order = s.orders.find((o) => o.id === id);
+      if (!order || order.status !== "Pending Approval") return;
+      order.status = "Approved";
+      order.reviewedAt = new Date().toLocaleString();
+      if (!order.credited) {
+        s.balanceUsdt = Number((s.balanceUsdt + Number(order.usdt || 0)).toFixed(2));
+        order.credited = true;
+      }
+      writeState({ balanceUsdt: s.balanceUsdt, orders: s.orders });
+      refreshAll();
+      toast(`Approved ${id} (+${order.usdt} USDT)`);
+    }
+
+    function rejectOrder(id) {
+      const s = readState();
+      const order = s.orders.find((o) => o.id === id);
+      if (!order || order.status !== "Pending Approval") return;
+      order.status = "Rejected";
+      order.reviewedAt = new Date().toLocaleString();
+      writeState({ orders: s.orders });
+      refreshAll();
+      toast(`Rejected ${id}`);
+    }
+
+    function markSellPaid(id) {
+      const s = readState();
+      const order = s.orders.find((o) => o.id === id);
+      if (!order) return;
+      order.status = "Approved";
+      order.reviewedAt = new Date().toLocaleString();
+      writeState({ orders: s.orders });
+      refreshAll();
+      toast(`Marked ${id} as Paid`);
+    }
+
+    function applyAdjustment() {
+      const delta = Number(document.getElementById("adjustInput").value);
+      if (!delta || Number.isNaN(delta)) return toast("Enter a non-zero USDT amount");
+      const s = readState();
+      s.balanceUsdt = Math.max(0, Number((s.balanceUsdt + delta).toFixed(2)));
+      s.orders.unshift({
+        id: "ADJ-" + Date.now().toString().slice(-6),
+        kind: "ADJUST",
+        type: delta > 0 ? "ADMIN CREDIT" : "ADMIN DEBIT",
+        usdt: Math.abs(delta),
+        inr: 0,
+        ref: "Admin Panel Adjustment",
+        status: "Approved",
+        credited: true,
+        reviewedAt: new Date().toLocaleString(),
+        time: new Date().toLocaleString()
+      });
+      writeState({ balanceUsdt: s.balanceUsdt, orders: s.orders });
+      document.getElementById("adjustInput").value = "";
+      refreshAll();
+      toast("Balance updated");
+    }
+
+    function pillClass(status) {
+      if (status === "Approved") return "pill-approved";
+      if (status === "Rejected") return "pill-rejected";
+      return "pill-pending";
+    }
+
+    function refreshAll() {
+      if (!unlocked) return;
+      const s = readState();
+      const accounts = readAccounts();
+      const queue = s.orders.filter((o) => o.kind === "DEPOSIT" || o.kind === "BUY");
+      const sells = s.orders.filter((o) => o.kind === "SELL");
+      const pendingCount = queue.filter((o) => o.status === "Pending Approval").length;
+
+      document.getElementById("statBalance").textContent = s.balanceUsdt.toFixed(2) + " USDT";
+      document.getElementById("statPending").textContent = pendingCount;
+      document.getElementById("statSell").textContent = sells.length;
+      document.getElementById("statUsers").textContent = accounts.length;
+
+      document.getElementById("panel-queue").innerHTML = queue.length
+        ? queue.map((o) => `
+            <div class="item">
+              <div class="item-top">
+                <span>${o.id} • ${o.type}</span>
+                <span class="pill ${pillClass(o.status)}">${o.status}</span>
+              </div>
+              <div class="muted">${o.usdt} USDT • Ref: ${o.ref || "-"} • ${o.time || ""}</div>
+              ${o.status === "Pending Approval" ? `
+                <div class="row" style="margin-top:4px;">
+                  <button class="btn btn-success btn-sm" type="button" onclick="approveOrder('${o.id}')">Approve & Credit</button>
+                  <button class="btn btn-danger btn-sm" type="button" onclick="rejectOrder('${o.id}')">Reject</button>
+                </div>
+              ` : `<div class="muted">Reviewed: ${o.reviewedAt || "-"}</div>`}
+            </div>
+          `).join("")
+        : `<div class="muted">No Deposit or Buy submissions yet.</div>`;
+
+      document.getElementById("panel-sell").innerHTML = sells.length
+        ? sells.map((o) => `
+            <div class="item">
+              <div class="item-top">
+                <span>${o.id} • ${o.type}</span>
+                <span class="pill ${pillClass(o.status)}">${o.status}</span>
+              </div>
+              <div class="muted">${o.usdt} USDT • ₹${Number(o.inr || 0).toFixed(2)} • Payout: ${o.ref || "-"}</div>
+              ${o.status !== "Approved" ? `
+                <div class="row" style="margin-top:4px;">
+                  <button class="btn btn-success btn-sm" type="button" onclick="markSellPaid('${o.id}')">Mark INR Paid</button>
+                </div>
+              ` : `<div class="muted">Paid / Reviewed: ${o.reviewedAt || "-"}</div>`}
+            </div>
+          `).join("")
+        : `<div class="muted">No Sell payout orders yet.</div>`;
+
+      document.getElementById("panel-users").innerHTML = accounts.length
+        ? accounts.map((u) => `
+            <div class="item">
+              <div class="item-top">
+                <span>${u.name} (${u.id || "USR"})</span>
+                <span class="pill pill-approved">${u.referralCode || "NAVIX100"}</span>
+              </div>
+              <div class="muted">Email: ${u.email} • Phone: ${u.phone || "-"}</div>
+              <div class="muted">Created: ${u.createdAt || "-"}</div>
+            </div>
+          `).join("")
+        : `<div class="muted">No registered customer accounts yet.</div>`;
+    }
+
+    window.addEventListener("storage", refreshAll);
+  </script>
+</body>
+</html>
