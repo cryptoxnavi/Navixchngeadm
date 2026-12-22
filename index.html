@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Panel - Deposit Approvals</title>
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            background-color: #f4f6f9;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        .sidebar {
+            min-height: 100vh;
+            background-color: #1e293b;
+            color: #fff;
+        }
+        .sidebar a {
+            color: #cbd5e1;
+            text-decoration: none;
+            padding: 12px 20px;
+            display: block;
+            border-radius: 6px;
+            margin: 4px 8px;
+        }
+        .sidebar a:hover, .sidebar a.active {
+            background-color: #3b82f6;
+            color: #fff;
+        }
+        .stat-card, .table-card {
+            border: none;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+            background: #fff;
+        }
+        .badge-pending { background-color: #f59e0b; color: #000; }
+        .badge-approved { background-color: #10b981; color: #fff; }
+        .badge-rejected { background-color: #ef4444; color: #fff; }
+        #loginOverlay {
+            position: fixed;
+            inset: 0;
+            background: #0f172a;
+            z-index: 9999;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+    </style>
+</head>
+<body>
+
+<!-- Admin Login Lock Screen -->
+<div id="loginOverlay">
+    <div class="card p-4 shadow-lg" style="width: 100%; max-width: 380px; border-radius: 12px;">
+        <h4 class="text-center mb-3"><i class="fas fa-shield-alt text-primary me-2"></i>Admin Login</h4>
+        <div class="mb-3">
+            <label class="form-label">Admin Password</label>
+            <input type="password" id="adminPassInput" class="form-control" placeholder="Default: admin123" onkeypress="if(event.key==='Enter') checkLogin()">
+        </div>
+        <button class="btn btn-primary w-100" onclick="checkLogin()">Unlock Panel</button>
+        <div id="loginError" class="text-danger text-center small mt-2"></div>
+    </div>
+</div>
+
+<div class="container-fluid">
+    <div class="row">
+        <!-- Sidebar -->
+        <nav class="col-md-2 d-none d-md-block sidebar p-3">
+            <h4 class="text-white text-center mb-4"><i class="fas fa-shield-alt me-2"></i>AdminPanel</h4>
+            <a href="#" class="active"><i class="fas fa-money-check-alt me-2"></i>Deposits</a>
+            <a href="#" onclick="openAddModal()"><i class="fas fa-plus-circle me-2"></i>Add Test Deposit</a>
+            <a href="#" onclick="logout()"><i class="fas fa-sign-out-alt me-2"></i>Lock Panel</a>
+            <div class="mt-4 px-3">
+                <span id="modeBadge" class="badge bg-warning text-dark w-100">Mode: Demo (Local)</span>
+            </div>
+        </nav>
+
+        <!-- Main Content -->
+        <main class="col-md-10 ms-sm-auto px-md-4 py-4">
+            <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+                <h2>Deposit Approval Management</h2>
+                <div>
+                    <button class="btn btn-success me-2" onclick="openAddModal()">
+                        <i class="fas fa-plus me-1"></i> Simulate Deposit
+                    </button>
+                    <button class="btn btn-outline-primary" onclick="loadDeposits()">
+                        <i class="fas fa-sync-alt me-1"></i> Refresh
+                    </button>
+                </div>
+            </div>
+
+            <!-- Stats Row -->
+            <div class="row mb-4 g-3">
+                <div class="col-md-4">
+                    <div class="card stat-card p-3">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <h6 class="text-muted mb-1">Pending Deposits</h6>
+                                <h3 class="mb-0 text-warning" id="stat-pending">0</h3>
+                            </div>
+                            <i class="fas fa-clock fa-2x text-warning opacity-50"></i>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="card stat-card p-3">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <h6 class="text-muted mb-1">Approved Total</h6>
+                                <h3 class="mb-0 text-success" id="stat-approved-amt">₹0.00</h3>
+                            </div>
+                            <i class="fas fa-check-circle fa-2x text-success opacity-50"></i>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="card stat-card p-3">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <h6 class="text-muted mb-1">Rejected Count</h6>
+                                <h3 class="mb-0 text-danger" id="stat-rejected">0</h3>
+                            </div>
+                            <i class="fas fa-times-circle fa-2x text-danger opacity-50"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Table Section -->
+            <div class="card table-card p-4">
+                <div class="row mb-3 g-2">
+                    <div class="col-md-5">
+                        <input type="text" id="searchInput" class="form-control" placeholder="Search by Device ID, User, or TxID..." onkeyup="renderTable()">
+                    </div>
+                    <div class="col-md-3">
+                        <select id="statusFilter" class="form-select" onchange="renderTable()">
+                            <option value="all">All Statuses</option>
+                            <option value="pending" selected>Pending Only</option>
+                            <option value="approved">Approved Only</option>
+                            <option value="rejected">Rejected Only</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle">
+                        <thead class="table-light">
+                            <tr>
+                                <th>ID</th>
+                                <th>Device / User ID</th>
+                                <th>Amount</th>
+                                <th>Method & TxID</th>
+                                <th>Date</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="depositTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+    </div>
+</div>
+
+<!-- Details Modal -->
+<div class="modal fade" id="detailsModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Deposit Proof & Details</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="modalBodyContent"></div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Add Test Deposit Modal -->
+<div class="modal fade" id="addModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Add / Simulate New Deposit</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-2">
+                    <label class="form-label">Device ID</label>
+                    <input type="text" id="newDeviceId" class="form-control" value="DEV-9921-AND">
+                </div>
+                <div class="mb-2">
+                    <label class="form-label">Username</label>
+                    <input type="text" id="newUser" class="form-control" value="user_test">
+                </div>
+                <div class="mb-2">
+                    <label class="form-label">Amount (₹)</label>
+                    <input type="number" id="newAmount" class="form-control" value="500">
+                </div>
+                <div class="mb-2">
+                    <label class="form-label">Method</label>
+                    <select id="newMethod" class="form-select">
+                        <option>UPI / GPay</option>
+                        <option>PhonePe</option>
+                        <option>Paytm</option>
+                        <option>Bank Transfer</option>
+                    </select>
+                </div>
+                <div class="mb-2">
+                    <label class="form-label">Transaction ID (UTR)</label>
+                    <input type="text" id="newTxId" class="form-control" value="UTR123456789">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" onclick="addNewDeposit()">Submit Deposit</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Bootstrap JS -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+<!-- Firebase SDK (Module) -->
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+    import { getFirestore, collection, getDocs, doc, updateDoc, addDoc } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+    // =========================================================================
+    // 1. CONFIGURATION: Change your password & paste Firebase keys below
+    // =========================================================================
+    const ADMIN_PASSWORD = "admin123"; // <-- Change this before pushing to public GitHub!
+
+    const firebaseConfig = {
+        apiKey: "YOUR_API_KEY",
+        authDomain: "YOUR_PROJECT.firebaseapp.com",
+        projectId: "YOUR_PROJECT_ID",
+        storageBucket: "YOUR_PROJECT.appspot.com",
+        messagingSenderId: "YOUR_SENDER_ID",
+        appId: "YOUR_APP_ID"
+    };
+
+    // Check if Firebase is configured
+    const useFirebase = firebaseConfig.apiKey !== "YOUR_API_KEY";
+    let db = null;
+
+    if (useFirebase) {
+        const app = initializeApp(firebaseConfig);
+        db = getFirestore(app);
+        document.getElementById('modeBadge').innerText = "Mode: Firebase Live";
+        document.getElementById('modeBadge').className = "badge bg-success w-100";
+    }
+
+    // Fallback Mock Data (used when Firebase is not configured)
+    let deposits = JSON.parse(localStorage.getItem('demo_deposits')) || [
+        { id: "101", deviceId: "DEV-8841-AND", user: "rahul_k", amount: 500, method: "UPI / GPay", txId: "TXN99882211", date: "2026-12-22 14:30", status: "pending", note: "Screenshot verified" },
+        { id: "102", deviceId: "DEV-3329-IOS", user: "alex_m", amount: 1200, method: "Bank Transfer", txId: "IMPS44556677", date: "2026-12-22 15:10", status: "pending", note: "HDFC Bank" },
+        { id: "103", deviceId: "DEV-7712-WEB", user: "priya_s", amount: 250, method: "Paytm", txId: "PTM11223344", date: "2026-12-21 19:45", status: "approved", note: "Auto-checked" }
+    ];
+
+    // =========================================================================
+    // 2. LOGIN SYSTEM
+    // =========================================================================
+    window.checkLogin = function() {
+        const pass = document.getElementById('adminPassInput').value;
+        if (pass === ADMIN_PASSWORD) {
+            document.getElementById('loginOverlay').style.display = 'none';
+            loadDeposits();
+        } else {
+            document.getElementById('loginError').innerText = "Incorrect password!";
+        }
+    };
+
+    window.logout = function() {
+        document.getElementById('adminPassInput').value = '';
+        document.getElementById('loginOverlay').style.display = 'flex';
+    };
+
+    // =========================================================================
+    // 3. LOAD, ADD, AND UPDATE DEPOSITS
+    // =========================================================================
+    window.loadDeposits = async function() {
+        if (useFirebase && db) {
+            const snapshot = await getDocs(collection(db, "deposits"));
+            deposits = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+        }
+        renderTable();
+    };
+
+    window.updateStatus = async function(id, newStatus) {
+        const msg = newStatus === 'approved'
+            ? `APPROVE deposit #${id}?`
+            : `REJECT deposit #${id}?`;
+        if (!confirm(msg)) return;
+
+        if (useFirebase && db) {
+            const ref = doc(db, "deposits", String(id));
+            await updateDoc(ref, { status: newStatus });
+        } else {
+            const idx = deposits.findIndex(d => String(d.id) === String(id));
+            if (idx !== -1) {
+                deposits[idx].status = newStatus;
+                localStorage.setItem('demo_deposits', JSON.stringify(deposits));
+            }
+        }
+        renderTable();
+    };
+
+    window.addNewDeposit = async function() {
+        const newObj = {
+            deviceId: document.getElementById('newDeviceId').value.trim(),
+            user: document.getElementById('newUser').value.trim(),
+            amount: parseFloat(document.getElementById('newAmount').value) || 0,
+            method: document.getElementById('newMethod').value,
+            txId: document.getElementById('newTxId').value.trim(),
+            date: new Date().toLocaleString(),
+            status: "pending",
+            note: "Submitted via Admin Simulator"
+        };
+
+        if (useFirebase && db) {
+            const docRef = await addDoc(collection(db, "deposits"), newObj);
+            deposits.unshift({ id: docRef.id, ...newObj });
+        } else {
+            newObj.id = String(Math.floor(1000 + Math.random() * 9000));
+            deposits.unshift(newObj);
+            localStorage.setItem('demo_deposits', JSON.stringify(deposits));
+        }
+
+        bootstrap.Modal.getInstance(document.getElementById('addModal')).hide();
+        renderTable();
+    };
+
+    // =========================================================================
+    // 4. UI RENDERING
+    // =========================================================================
+    window.renderTable = function() {
+        const tbody = document.getElementById('depositTableBody');
+        const search = document.getElementById('searchInput').value.toLowerCase();
+        const filter = document.getElementById('statusFilter').value;
+
+        tbody.innerHTML = '';
+
+        const filtered = deposits.filter(d => {
+            const matchesStatus = (filter === 'all' || d.status === filter);
+            const matchesSearch = (d.deviceId || '').toLowerCase().includes(search) ||
+                                  (d.user || '').toLowerCase().includes(search) ||
+                                  (d.txId || '').toLowerCase().includes(search);
+            return matchesStatus && matchesSearch;
+        });
+
+        if (filtered.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="7" class="text-center text-muted py-4">No deposit requests found.</td></tr>`;
+        } else {
+            filtered.forEach(d => {
+                const badgeClass = d.status === 'pending' ? 'badge-pending' : (d.status === 'approved' ? 'badge-approved' : 'badge-rejected');
+                let buttons = `<button class="btn btn-sm btn-info text-white me-1" onclick="viewDetails('${d.id}')"><i class="fas fa-eye"></i></button>`;
+
+                if (d.status === 'pending') {
+                    buttons += `
+                        <button class="btn btn-sm btn-success me-1" onclick="updateStatus('${d.id}', 'approved')"><i class="fas fa-check"></i> Approve</button>
+                        <button class="btn btn-sm btn-danger" onclick="updateStatus('${d.id}', 'rejected')"><i class="fas fa-times"></i></button>
+                    `;
+                }
+
+                tbody.innerHTML += `
+                    <tr>
+                        <td><small>#${String(d.id).slice(0, 6)}</small></td>
+                        <td><strong>${d.deviceId}</strong><br><small class="text-muted">${d.user}</small></td>
+                        <td class="fw-bold text-primary">₹${Number(d.amount).toFixed(2)}</td>
+                        <td>${d.method}<br><small class="text-muted"><code>${d.txId}</code></small></td>
+                        <td><small>${d.date}</small></td>
+                        <td><span class="badge ${badgeClass} text-uppercase">${d.status}</span></td>
+                        <td>${buttons}</td>
+                    </tr>
+                `;
+            });
+        }
+        updateStats();
+    };
+
+    window.viewDetails = function(id) {
+        const d = deposits.find(item => String(item.id) === String(id));
+        if (!d) return;
+        document.getElementById('modalBodyContent').innerHTML = `
+            <p><strong>Deposit ID:</strong> #${d.id}</p>
+            <p><strong>Device ID:</strong> ${d.deviceId}</p>
+            <p><strong>User:</strong> ${d.user}</p>
+            <p><strong>Amount:</strong> ₹${Number(d.amount).toFixed(2)}</p>
+            <p><strong>Method:</strong> ${d.method}</p>
+            <p><strong>TxID:</strong> <code>${d.txId}</code></p>
+            <p><strong>Date:</strong> ${d.date}</p>
+            <p><strong>Note:</strong> ${d.note || '-'}</p>
+            <p><strong>Status:</strong> <span class="text-uppercase fw-bold">${d.status}</span></p>
+        `;
+        new bootstrap.Modal(document.getElementById('detailsModal')).show();
+    };
+
+    window.openAddModal = function() {
+        new bootstrap.Modal(document.getElementById('addModal')).show();
+    };
+
+    function updateStats() {
+        const pendingCount = deposits.filter(d => d.status === 'pending').length;
+        const rejectedCount = deposits.filter(d => d.status === 'rejected').length;
+        const approvedTotal = deposits
+            .filter(d => d.status === 'approved')
+            .reduce((sum, d) => sum + Number(d.amount || 0), 0);
+
+        document.getElementById('stat-pending').innerText = pendingCount;
+        document.getElementById('stat-rejected').innerText = rejectedCount;
+        document.getElementById('stat-approved-amt').innerText = `₹${approvedTotal.toFixed(2)}`;
+    }
+</script>
+
+</body>
+</html>
